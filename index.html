@@ -646,7 +646,7 @@
       </div>
       <div class="modal-body">
         <p><strong>Cel gry:</strong> Wbić piłkę do bramki przeciwnika (Gracz 1 atakuje dolną bramkę, Gracz 2 górną).</p>
-        <p><strong>Ruch:</strong> Kliknij lub dotknij sąsiedniego punktu na siatce (8 kierunków). Nie można rysować po już narysowanej linii ani wychodzić poza boisko.</p>
+        <p><strong>Ruch:</strong> Kliknij lub dotknij sąsiedniego punktu na siatce (8 kierunków). Nie można rysować po już narysowanej linii, wychodzić poza boisko ani wciskać piłki do bramki zza słupków.</p>
         <p><strong>Odbicie:</strong> Jeśli piłka trafi w punkt, z którego wychodzi już przynajmniej jedna linia (np. banda boiska lub wcześniejsza trasa), dostajesz <strong>dodatkowy ruch</strong>!</p>
         <p><strong>Blokada:</strong> Jeśli nie masz żadnego wolnego ruchu, przegrywasz mecz.</p>
         <p><strong>Pełny ekran (Zen):</strong> Kliknij ikonę <code>⛶</code> w prawym górnym rogu, aby ukryć paski i zostawić samo boisko.</p>
@@ -668,6 +668,9 @@
         <div id="online-status-msg" style="font-size:12px; color:var(--muted); margin-bottom:10px;">
           Połączenie działa bezpośrednio między przeglądarkami (PeerJS). Gdy druga osoba otworzy link z kodem, status zmieni się na zielony.
         </div>
+
+        <label class="field-label" for="online-my-name">Twoje imię / pseudonim (widoczne w historii i u przeciwnika):</label>
+        <input type="text" id="online-my-name" maxlength="16" placeholder="Wpisz swoje imię..." style="margin-bottom:12px;" />
 
         <label class="field-label" for="online-custom-url">Link główny gry (GitHub Pages):</label>
         <input type="text" id="online-custom-url" value="https://szteter.github.io/Pilkarzyki/" style="margin-bottom:12px;" />
@@ -729,6 +732,7 @@
     const DEFAULT_BASE_URL = 'https://szteter.github.io/Pilkarzyki/';
     const STORAGE_HISTORY_KEY = 'paper_soccer_history_v1';
     const STORAGE_URL_KEY = 'paper_soccer_share_url_v2';
+    const STORAGE_NAME_KEY = 'paper_soccer_my_name_v1';
     const PEER_PREFIX = 'pilkarzyki-szteter-';
 
     const canvas = document.getElementById('board');
@@ -817,6 +821,30 @@
       return `${base}?room=${encodeURIComponent(code)}`;
     }
 
+    function getOnlineMyName() {
+      const inputVal = (document.getElementById('online-my-name').value || '').trim();
+      if (inputVal) return inputVal;
+      return state.myRole === 1
+        ? (document.getElementById('input-p1').value.trim() || 'Gracz 1')
+        : (document.getElementById('input-p2').value.trim() || 'Gracz 2');
+    }
+
+    function syncMyNameToStateAndPeers() {
+      const myName = getOnlineMyName();
+      if (state.myRole === 1) {
+        state.p1Name = myName;
+        document.getElementById('input-p1').value = myName;
+      } else {
+        state.p2Name = myName;
+        document.getElementById('input-p2').value = myName;
+      }
+      localStorage.setItem(STORAGE_NAME_KEY, myName);
+      updateHUD();
+      if (peerConnected) {
+        sendPeerData({ type: 'hello', role: state.myRole, name: myName });
+      }
+    }
+
     function copyTextSafe(text, okMsg = 'Skopiowano!') {
       if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
@@ -882,9 +910,9 @@
       conn = c;
       conn.on('open', () => {
         peerConnected = true;
-        const myName = (state.myRole === 1
-          ? document.getElementById('input-p1').value.trim()
-          : document.getElementById('input-p2').value.trim()) || `Gracz ${state.myRole}`;
+        const myName = getOnlineMyName();
+        if (state.myRole === 1) state.p1Name = myName;
+        else state.p2Name = myName;
 
         setConnStatus('🟢 Połączono! Drugi gracz jest w pokoju.', 'connected');
         updateStartBtnState();
@@ -908,6 +936,8 @@
           state.mode = 'online';
           state.p1Name = data.p1Name || state.p1Name;
           state.p2Name = data.p2Name || state.p2Name;
+          document.getElementById('input-p1').value = state.p1Name;
+          document.getElementById('input-p2').value = state.p2Name;
           closeModal('modal-online');
           closeModal('modal-gameover');
           document.getElementById('menu-screen').classList.add('hidden');
@@ -941,6 +971,11 @@
       destroyPeer();
       state.roomCode = code;
       state.myRole = 1;
+      const myName = getOnlineMyName();
+      state.p1Name = myName;
+      document.getElementById('input-p1').value = myName;
+      localStorage.setItem(STORAGE_NAME_KEY, myName);
+
       activateRoomView(code);
       setConnStatus('⏳ Oczekiwanie na drugiego gracza...', 'waiting');
       updateStartBtnState();
@@ -974,6 +1009,11 @@
       destroyPeer();
       state.roomCode = code;
       state.myRole = 2;
+      const myName = getOnlineMyName();
+      state.p2Name = myName;
+      document.getElementById('input-p2').value = myName;
+      localStorage.setItem(STORAGE_NAME_KEY, myName);
+
       activateRoomView(code);
       setConnStatus('⏳ Łączenie z pokojem ' + code + '...', 'waiting');
       updateStartBtnState();
@@ -1057,9 +1097,23 @@
       if (dx > 1 || dy > 1 || (dx === 0 && dy === 0)) return false;
       if (!isInsideNode(x2, y2)) return false;
       if (isBorderEdge(x1, y1, x2, y2)) return false;
-      if ((y2 === -1 || y2 === ROWS + 1) && (x2 < 3 || x2 > 5)) return false;
-      if (y1 === 0 && y2 === -1 && (x1 === 3 && x2 === 3 || x1 === 5 && x2 === 5)) return false;
-      if (y1 === ROWS && y2 === ROWS + 1 && (x1 === 3 && x2 === 3 || x1 === 5 && x2 === 5)) return false;
+
+      // Twarda blokada wejścia do górnej bramki (y === -1) - tylko ze światła bramki!
+      if (y2 === -1) {
+        if (x2 < 3 || x2 > 5) return false;
+        if (x1 < 3 || x1 > 5) return false;
+        if ((x1 === 3 && x2 === 3) || (x1 === 5 && x2 === 5)) return false;
+        if (y1 === 0 && x1 !== 4 && x2 !== 4) return false;
+      }
+
+      // Twarda blokada wejścia do dolnej bramki (y === ROWS + 1) - tylko ze światła bramki!
+      if (y2 === ROWS + 1) {
+        if (x2 < 3 || x2 > 5) return false;
+        if (x1 < 3 || x1 > 5) return false;
+        if ((x1 === 3 && x2 === 3) || (x1 === 5 && x2 === 5)) return false;
+        if (y1 === ROWS && x1 !== 4 && x2 !== 4) return false;
+      }
+
       if (state.edges.has(edgeKey(x1, y1, x2, y2))) return false;
       return true;
     }
@@ -1502,6 +1556,17 @@
       showToast('Historia wyczyszczona');
     });
 
+    // Online name field
+    const myNameInput = document.getElementById('online-my-name');
+    const savedName = localStorage.getItem(STORAGE_NAME_KEY);
+    if (savedName) {
+      myNameInput.value = savedName;
+      document.getElementById('input-p1').value = savedName;
+    }
+    myNameInput.addEventListener('input', () => {
+      syncMyNameToStateAndPeers();
+    });
+
     // Online modal events
     const urlInput = document.getElementById('online-custom-url');
     const savedUrl = localStorage.getItem(STORAGE_URL_KEY);
@@ -1514,7 +1579,12 @@
       }
     });
 
-    document.getElementById('btn-open-online').addEventListener('click', () => openModal('modal-online'));
+    document.getElementById('btn-open-online').addEventListener('click', () => {
+      if (!myNameInput.value.trim()) {
+        myNameInput.value = document.getElementById('input-p1').value.trim() || '';
+      }
+      openModal('modal-online');
+    });
 
     document.getElementById('btn-create-room').addEventListener('click', () => {
       const code = genRoomCode();
@@ -1530,8 +1600,8 @@
     document.getElementById('btn-start-room-match').addEventListener('click', () => {
       if (!state.roomCode || !peerConnected) return;
       state.mode = 'online';
-      state.p1Name = document.getElementById('input-p1').value.trim() || 'Gracz 1';
-      state.p2Name = document.getElementById('input-p2').value.trim() || 'Gracz 2';
+      state.p1Name = state.p1Name || 'Gracz 1';
+      state.p2Name = state.p2Name || 'Gracz 2';
       sendPeerData({ type: 'start', p1Name: state.p1Name, p2Name: state.p2Name });
       closeModal('modal-online');
       document.getElementById('menu-screen').classList.add('hidden');
