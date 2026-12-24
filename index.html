@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Piłkarzyki na kartce</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --p1: #3b82f6;
+      --p1-glow: rgba(59, 130, 246, 0.35);
+      --p2: #ef4444;
+      --p2-glow: rgba(239, 68, 68, 0.35);
+      --accent: #10b981;
+      --warn: #f59e0b;
+      --paper: #f8fafc;
+      --grid: #cbd5e1;
+      --border: rgba(255, 255, 255, 0.1);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      max-width: 600px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      width: 38px;
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      transition: transform 0.12s, background 0.15s;
+    }
+    .icon-btn:active { transform: scale(0.93); }
+    .icon-btn:hover { background: var(--surface-2); }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* SCOREBOARD / STATUS */
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      gap: 8px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .player-pill {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 2px solid transparent;
+      min-width: 0;
+      transition: all 0.2s;
+    }
+    .player-pill.active.p1 {
+      border-color: var(--p1);
+      box-shadow: 0 0 14px var(--p1-glow);
+    }
+    .player-pill.active.p2 {
+      border-color: var(--p2);
+      box-shadow: 0 0 14px var(--p2-glow);
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot.p1 { background: var(--p1); }
+    .dot.p2 { background: var(--p2); }
+
+    .player-name {
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .player-role {
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1.1;
+    }
+
+    .vs-badge {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    /* BOARD CONTAINER */
+    .board-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      position: relative;
+      min-height: 0;
+    }
+
+    canvas#board {
+      background: var(--paper);
+      border-radius: 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    /* BOTTOM BAR */
+    .bottombar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      border-top: 1px solid var(--border);
+    }
+
+    .btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s, background 0.15s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn:hover { background: var(--surface-2); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--p1); border-color: var(--p1); color: #fff; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #052e16; }
+    .btn-block { width: 100%; }
+
+    /* FULLSCREEN / ZEN MODE */
+    .fullscreen-mode .topbar,
+    .fullscreen-mode .hud,
+    .fullscreen-mode .bottombar {
+      display: none !important;
+    }
+    .fullscreen-mode .board-wrap {
+      padding: 6px;
+      height: 100dvh;
+    }
+    #zen-hud {
+      display: none;
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 40;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .fullscreen-mode #zen-hud {
+      display: flex;
+    }
+
+    /* TOAST & TURN BANNER */
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 95;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #turn-banner {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 30;
+    }
+    #turn-banner.show { display: flex; }
+    .turn-banner-card {
+      padding: 14px 24px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid var(--p1);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 800;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+      animation: popIn 0.2s ease;
+    }
+    .turn-banner-card.p2 { border-color: var(--p2); }
+
+    @keyframes popIn {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    /* MENU VIEW */
+    #menu-screen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, #0f172a 0%, #111827 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+      overflow-y: auto;
+    }
+    #menu-screen.hidden { display: none; }
+
+    .menu-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .menu-title {
+      font-size: 24px;
+      font-weight: 900;
+      text-align: center;
+      margin: 0 0 4px;
+    }
+    .menu-sub {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      margin: 0 0 18px;
+    }
+    .menu-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    label.field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input[type="text"], select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus {
+      border-color: var(--p1);
+    }
+
+    /* MODALS */
+    .app-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 80;
+    }
+    .app-modal.is-open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      max-height: 88dvh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 9px;
+      padding: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--surface-2);
+      color: #fff;
+    }
+
+    .history-item, .h2h-item {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .h2h-bar {
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: var(--surface-2);
+      margin-top: 8px;
+    }
+
+    .code-box {
+      background: var(--bg);
+      border: 2px dashed var(--p1);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      color: #fff;
+      margin: 8px 0 12px;
+    }
+
+    .invite-preview {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+      margin-bottom: 10px;
+    }
+
+    .confirm-box {
+      display: none;
+      background: rgba(220, 38, 38, 0.14);
+      border: 1px solid rgba(220, 38, 38, 0.45);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .confirm-box.show { display: block; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- TOP BAR -->
+    <div class="topbar">
+      <div class="brand">⚽ Piłkarzyki na kartce</div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-history" title="Historia i bilans">📊</button>
+        <button class="icon-btn" id="btn-rules" title="Zasady">?</button>
+        <button class="icon-btn" id="btn-fullscreen" title="Pełny ekran (Zen)">⛶</button>
+      </div>
+    </div>
+
+    <!-- HUD -->
+    <div class="hud">
+      <div class="player-pill active p1" id="pill-p1">
+        <span class="dot p1"></span>
+        <div style="min-width:0">
+          <div class="player-name" id="hud-p1-name">Gracz 1</div>
+          <div class="player-role" id="hud-p1-role">Góra ↓</div>
+        </div>
+      </div>
+      <div class="vs-badge" id="hud-status">VS</div>
+      <div class="player-pill p2" id="pill-p2">
+        <span class="dot p2"></span>
+        <div style="min-width:0">
+          <div class="player-name" id="hud-p2-name">Gracz 2</div>
+          <div class="player-role" id="hud-p2-role">Dół ↑</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOARD -->
+    <div class="board-wrap">
+      <canvas id="board"></canvas>
+    </div>
+
+    <!-- BOTTOM BAR -->
+    <div class="bottombar">
+      <button class="btn" id="btn-menu">← Menu</button>
+      <div style="display:flex; gap:6px;">
+        <button class="btn" id="btn-undo">Cofnij</button>
+        <button class="btn btn-primary" id="btn-new-game">Nowa gra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ZEN HUD -->
+  <div id="zen-hud">
+    <span class="dot p1" id="zen-dot"></span>
+    <span id="zen-turn-label">Gracz 1</span>
+    <button class="icon-btn" id="btn-zen-exit" style="width:28px;height:28px;font-size:13px;" title="Wyjdź">✕</button>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast"></div>
+
+  <!-- TURN BANNER -->
+  <div id="turn-banner">
+    <div class="turn-banner-card" id="turn-banner-card">Tura: Gracz 1</div>
+  </div>
+
+  <!-- MENU SCREEN -->
+  <div id="menu-screen">
+    <div class="menu-card">
+      <h1 class="menu-title">⚽ Piłkarzyki na kartce</h1>
+      <p class="menu-sub">Klasyczne boisko 8×10 • lokalnie, z AI lub przez link</p>
+
+      <div class="field-row">
+        <div>
+          <label class="field-label" for="input-p1">Gracz 1 (niebieski)</label>
+          <input type="text" id="input-p1" maxlength="16" value="Gracz 1" />
+        </div>
+        <div>
+          <label class="field-label" for="input-p2">Gracz 2 (czerwony)</label>
+          <input type="text" id="input-p2" maxlength="16" value="Gracz 2" />
+        </div>
+      </div>
+
+      <div class="menu-grid">
+        <button class="btn btn-primary btn-block" id="btn-start-2p">👥 Gra dla 2 graczy (na jednym ekranie)</button>
+        <button class="btn btn-block" id="btn-start-ai">🤖 Gra przeciwko komputerowi (AI)</button>
+        <button class="btn btn-accent btn-block" id="btn-open-online">🌐 Graj online (Utwórz / Dołącz)</button>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn" id="btn-menu-history">📊 Historia / H2H</button>
+          <button class="btn" id="btn-menu-rules">❓ Zasady</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY & H2H MODAL -->
+  <div class="app-modal" id="modal-history" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>📊 Historia i bilans H2H</span>
+        <button class="icon-btn" data-close="modal-history" style="width:32px;height:32px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="tabs">
+          <button class="tab-btn active" id="tab-matches">Ostatnie mecze</button>
+          <button class="tab-btn" id="tab-h2h">Bilans H2H</button>
+        </div>
+        <div id="history-content"></div>
+        <div class="confirm-box" id="clear-confirm-box">
+          <div style="margin-bottom:8px; font-weight:700;">Na pewno usunąć całą historię i bilans H2H?</div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button class="btn" id="btn-clear-cancel">Anuluj</button>
+            <button class="btn btn-danger" id="btn-clear-confirm">Usuń wszystko</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn" id="btn-clear-history" style="color:#fca5a5;">Wyczyść</button>
+        <button class="btn btn-primary" data-close="modal-history">Zamknij</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RULES MODAL -->
+  <div class="app-modal" id="modal-rules" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>❓ Zasady gry</span>
+        <button class="icon-btn" data-close="modal-rules" style="width:32px;height:32px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Cel gry:</strong> Wbić piłkę do bramki przeciwnika (Gracz 1 atakuje dolną bramkę, Gracz 2 górną).</p>
+        <p><strong>Ruch:</strong> Kliknij lub dotknij sąsiedniego punktu na siatce (8 kierunków). Nie można rysować po już narysowanej linii ani wychodzić poza boisko.</p>
+        <p><strong>Odbicie:</strong> Jeśli piłka trafi w punkt, z którego wychodzi już przynajmniej jedna linia (np. banda boiska lub wcześniejsza trasa), dostajesz <strong>dodatkowy ruch</strong>!</p>
+        <p><strong>Blokada:</strong> Jeśli nie masz żadnego wolnego ruchu, przegrywasz mecz.</p>
+        <p><strong>Pełny ekran (Zen):</strong> Kliknij ikonę <code>⛶</code> w prawym górnym rogu, aby ukryć paski i zostawić samo boisko.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close="modal-rules">Zamknij</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ONLINE MODAL -->
+  <div class="app-modal" id="modal-online" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>🌐 Pokój gry online</span>
+        <button class="icon-btn" data-close="modal-online" style="width:32px;height:32px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="online-status-msg" style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+          Utwórz pokój, aby dostać gotowy link z ukrytym kodem pokoju (<code>?room=KOD</code>). Po otwarciu linku druga osoba od razu zobaczy ten sam pokój.
+        </div>
+
+        <label class="field-label" for="online-custom-url">Link główny gry (automatycznie ustawiony):</label>
+        <input type="text" id="online-custom-url" value="https://unique-lily-31665f.netlify.app" style="margin-bottom:12px;" />
+
+        <div id="online-lobby-controls">
+          <button class="btn btn-primary btn-block" id="btn-create-room" style="margin-bottom:12px;">➕ Utwórz nowy pokój</button>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="input-room-code" placeholder="Kod pokoju (np. ABC123)" maxlength="6" style="text-transform:uppercase; font-weight:800; letter-spacing:0.1em;" />
+            <button class="btn btn-accent" id="btn-join-room">Dołącz</button>
+          </div>
+        </div>
+
+        <div id="online-room-active" style="display:none;">
+          <div style="font-size:12px; color:var(--muted); text-align:center;">Aktywny kod pokoju:</div>
+          <div class="code-box" id="active-room-code">------</div>
+          <div class="invite-preview" id="active-room-link">Link: ...</div>
+
+          <button class="btn btn-primary btn-block" id="btn-start-room-match" style="margin-bottom:10px;">▶️ Uruchom pokój / Zacznij mecz</button>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <button class="btn" id="btn-copy-code">📋 Kopiuj kod</button>
+            <button class="btn btn-accent" id="btn-copy-invite">💬 Kopiuj link z kodem</button>
+          </div>
+          <button class="btn btn-block" id="btn-leave-room" style="color:#fca5a5;">Opuść pokój</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="modal-online">Zamknij</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div class="app-modal" id="modal-gameover" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>🏆 Koniec meczu!</span>
+        <button class="icon-btn" data-close="modal-gameover" style="width:32px;height:32px;">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div id="gameover-title" style="font-size:22px; font-weight:900; margin-bottom:6px;">Wygrywa Gracz 1!</div>
+        <div id="gameover-reason" style="color:var(--muted);">Gol do bramki!</div>
+      </div>
+      <div class="modal-footer" style="justify-content:center;">
+        <button class="btn" id="btn-go-menu">Menu</button>
+        <button class="btn btn-primary" id="btn-rematch">Rewanż</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== CONSTANTS & STATE ======
+    const COLS = 8;
+    const ROWS = 10;
+    const DEFAULT_BASE_URL = 'https://unique-lily-31665f.netlify.app';
+    const STORAGE_HISTORY_KEY = 'paper_soccer_history_v1';
+    const STORAGE_URL_KEY = 'paper_soccer_share_url_v1';
+
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+
+    let state = {
+      ball: { x: 4, y: 5 },
+      turn: 1,
+      mode: '2p', // '2p' | 'ai' | 'online'
+      p1Name: 'Gracz 1',
+      p2Name: 'Gracz 2',
+      edges: new Set(),
+      history: [],
+      gameOver: false,
+      winner: null,
+      roomCode: null,
+      cell: 40,
+      padX: 30,
+      padY: 50
+    };
+
+    let activeHistoryTab = 'matches';
+    let h2hFilter = null;
+    let turnTimer = null;
+
+    // ====== HELPERS ======
+    function edgeKey(x1, y1, x2, y2) {
+      if (x1 > x2 || (x1 === x2 && y1 > y2)) return `${x2},${y2}-${x1},${y1}`;
+      return `${x1},${y1}-${x2},${y2}`;
+    }
+
+    function showToast(msg, ms = 1800) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), ms);
+    }
+
+    function showTurnBanner() {
+      const b = document.getElementById('turn-banner');
+      const card = document.getElementById('turn-banner-card');
+      const name = state.turn === 1 ? state.p1Name : state.p2Name;
+      card.textContent = `Tura: ${name}`;
+      card.className = 'turn-banner-card ' + (state.turn === 1 ? 'p1' : 'p2');
+      b.classList.add('show');
+      clearTimeout(turnTimer);
+      turnTimer = setTimeout(() => b.classList.remove('show'), 950);
+    }
+
+    function genRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function isSandboxUrl(url) {
+      if (!url) return true;
+      const u = url.toLowerCase();
+      return u.includes('usercontent.goog') || u.includes('googleusercontent.com') || u.startsWith('about:') || u.startsWith('file:');
+    }
+
+    function getBaseShareUrl() {
+      const saved = (document.getElementById('online-custom-url').value || '').trim();
+      if (saved && !isSandboxUrl(saved)) {
+        return saved.split('?')[0].replace(/\/+$/, '');
+      }
+      if (location.href && !isSandboxUrl(location.href) && location.protocol.startsWith('http')) {
+        return (location.origin + location.pathname).replace(/\/+$/, '');
+      }
+      return DEFAULT_BASE_URL;
+    }
+
+    function getRoomShareLink(code) {
+      const base = getBaseShareUrl();
+      return `${base}?room=${encodeURIComponent(code)}`;
+    }
+
+    function copyTextSafe(text, okMsg = 'Skopiowano!') {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+      } else {
+        fallbackCopy(text, okMsg);
+      }
+    }
+    function fallbackCopy(text, okMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(okMsg);
+      } catch (e) {
+        showToast('Nie udało się skopiować');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ====== MODALS ======
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('is-open');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('is-open');
+    }
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close')));
+    });
+    document.querySelectorAll('.app-modal').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal(modal.id);
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.app-modal.is-open').forEach(m => m.classList.remove('is-open'));
+      }
+    });
+
+    // ====== BOARD GEOMETRY ======
+    function isInsideNode(x, y) {
+      if (x >= 0 && x <= COLS && y >= 0 && y <= ROWS) return true;
+      if (y === -1 && x >= 3 && x <= 5) return true;
+      if (y === ROWS + 1 && x >= 3 && x <= 5) return true;
+      return false;
+    }
+
+    function isBorderEdge(x1, y1, x2, y2) {
+      if (y1 === y2 && (y1 === 0 || y1 === ROWS)) {
+        const minX = Math.min(x1, x2);
+        const maxX = Math.max(x1, x2);
+        if (minX >= 3 && maxX <= 5) return false;
+        return Math.abs(x1 - x2) === 1;
+      }
+      if (x1 === x2 && (x1 === 0 || x1 === COLS)) {
+        return y1 >= 0 && y1 <= ROWS && y2 >= 0 && y2 <= ROWS && Math.abs(y1 - y2) === 1;
+      }
+      return false;
+    }
+
+    function isUsedNode(x, y) {
+      if (x === 0 || x === COLS) return true;
+      if ((y === 0 || y === ROWS) && (x <= 3 || x >= 5)) return true;
+      for (const k of state.edges) {
+        const [a, b] = k.split('-');
+        if (a === `${x},${y}` || b === `${x},${y}`) return true;
+      }
+      return false;
+    }
+
+    function canMove(x1, y1, x2, y2) {
+      const dx = Math.abs(x2 - x1);
+      const dy = Math.abs(y2 - y1);
+      if (dx > 1 || dy > 1 || (dx === 0 && dy === 0)) return false;
+      if (!isInsideNode(x2, y2)) return false;
+      if (isBorderEdge(x1, y1, x2, y2)) return false;
+      if ((y2 === -1 || y2 === ROWS + 1) && (x2 < 3 || x2 > 5)) return false;
+      if (y1 === 0 && y2 === -1 && (x1 === 3 && x2 === 3 || x1 === 5 && x2 === 5)) return false;
+      if (y1 === ROWS && y2 === ROWS + 1 && (x1 === 3 && x2 === 3 || x1 === 5 && x2 === 5)) return false;
+      if (state.edges.has(edgeKey(x1, y1, x2, y2))) return false;
+      return true;
+    }
+
+    function getValidMoves(bx = state.ball.x, by = state.ball.y) {
+      const moves = [];
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = bx + dx;
+          const ny = by + dy;
+          if (canMove(bx, by, nx, ny)) moves.push({ x: nx, y: ny });
+        }
+      }
+      return moves;
+    }
+
+    // ====== RESIZE & DRAW ======
+    function resizeCanvas() {
+      const wrap = document.querySelector('.board-wrap');
+      const w = wrap.clientWidth - 16;
+      const h = wrap.clientHeight - 16;
+      const cellW = w / (COLS + 1.2);
+      const cellH = h / (ROWS + 2.6);
+      const cell = Math.max(22, Math.floor(Math.min(cellW, cellH)));
+      state.cell = cell;
+      const cw = cell * COLS + cell * 1.2;
+      const ch = cell * (ROWS + 2) + cell * 0.6;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
+      canvas.style.width = cw + 'px';
+      canvas.style.height = ch + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      state.padX = (cw - COLS * cell) / 2;
+      state.padY = (ch - ROWS * cell) / 2;
+      draw();
+    }
+
+    function toPx(x, y) {
+      return {
+        px: state.padX + x * state.cell,
+        py: state.padY + y * state.cell
+      };
+    }
+
+    function draw() {
+      const c = state.cell;
+      const w = canvas.width / (window.devicePixelRatio || 1);
+      const h = canvas.height / (window.devicePixelRatio || 1);
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= COLS; x++) {
+        const p1 = toPx(x, 0), p2 = toPx(x, ROWS);
+        ctx.beginPath(); ctx.moveTo(p1.px, p1.py); ctx.lineTo(p2.px, p2.py); ctx.stroke();
+      }
+      for (let y = 0; y <= ROWS; y++) {
+        const p1 = toPx(0, y), p2 = toPx(COLS, y);
+        ctx.beginPath(); ctx.moveTo(p1.px, p1.py); ctx.lineTo(p2.px, p2.py); ctx.stroke();
+      }
+
+      const tg = toPx(3, -1);
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.14)';
+      ctx.fillRect(tg.px, tg.py, c * 2, c);
+      const bg = toPx(3, ROWS);
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+      ctx.fillRect(bg.px, bg.py, c * 2, c);
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      const pts = [
+        [3, 0], [0, 0], [0, ROWS], [3, ROWS],
+        [3, ROWS + 1], [5, ROWS + 1], [5, ROWS],
+        [COLS, ROWS], [COLS, 0], [5, 0],
+        [5, -1], [3, -1], [3, 0]
+      ];
+      pts.forEach(([x, y], i) => {
+        const p = toPx(x, y);
+        if (i === 0) ctx.moveTo(p.px, p.py);
+        else ctx.lineTo(p.px, p.py);
+      });
+      ctx.stroke();
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      const cl1 = toPx(0, ROWS / 2), cl2 = toPx(COLS, ROWS / 2);
+      ctx.beginPath(); ctx.moveTo(cl1.px, cl1.py); ctx.lineTo(cl2.px, cl2.py); ctx.stroke();
+      ctx.setLineDash([]);
+
+      state.history.forEach(m => {
+        const a = toPx(m.x1, m.y1);
+        const b = toPx(m.x2, m.y2);
+        ctx.strokeStyle = m.player === 1 ? '#2563eb' : '#dc2626';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
+      });
+
+      if (!state.gameOver && !(state.mode === 'ai' && state.turn === 2)) {
+        const moves = getValidMoves();
+        moves.forEach(mv => {
+          const p = toPx(mv.x, mv.y);
+          ctx.fillStyle = state.turn === 1 ? 'rgba(37, 99, 235, 0.25)' : 'rgba(220, 38, 38, 0.25)';
+          ctx.beginPath(); ctx.arc(p.px, p.py, c * 0.2, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      const bp = toPx(state.ball.x, state.ball.y);
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(bp.px, bp.py, c * 0.22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = state.turn === 1 ? '#3b82f6' : '#ef4444';
+      ctx.beginPath(); ctx.arc(bp.px, bp.py, c * 0.14, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // ====== GAME LOGIC ======
+    function updateHUD() {
+      document.getElementById('hud-p1-name').textContent = state.p1Name;
+      document.getElementById('hud-p2-name').textContent = state.p2Name;
+      document.getElementById('hud-status').textContent = state.roomCode ? `#${state.roomCode}` : 'VS';
+      document.getElementById('pill-p1').classList.toggle('active', state.turn === 1);
+      document.getElementById('pill-p2').classList.toggle('active', state.turn === 2);
+      const zd = document.getElementById('zen-dot');
+      zd.className = 'dot ' + (state.turn === 1 ? 'p1' : 'p2');
+      document.getElementById('zen-turn-label').textContent = state.turn === 1 ? state.p1Name : state.p2Name;
+      document.getElementById('btn-undo').disabled = state.history.length === 0 || state.gameOver;
+    }
+
+    function resetGame() {
+      state.ball = { x: 4, y: 5 };
+      state.turn = 1;
+      state.edges = new Set();
+      state.history = [];
+      state.gameOver = false;
+      state.winner = null;
+      updateHUD();
+      draw();
+      showTurnBanner();
+    }
+
+    function makeMove(nx, ny) {
+      if (state.gameOver) return;
+      const bx = state.ball.x, by = state.ball.y;
+      if (!canMove(bx, by, nx, ny)) return;
+
+      const bounce = isUsedNode(nx, ny);
+      const k = edgeKey(bx, by, nx, ny);
+      state.edges.add(k);
+      state.history.push({ x1: bx, y1: by, x2: nx, y2: ny, player: state.turn, bounce });
+      state.ball = { x: nx, y: ny };
+
+      if (ny === -1) {
+        finishGame(2, `Gol! ${state.p2Name} trafił do górnej bramki.`);
+        return;
+      }
+      if (ny === ROWS + 1) {
+        finishGame(1, `Gol! ${state.p1Name} trafił do dolnej bramki.`);
+        return;
+      }
+
+      if (getValidMoves().length === 0) {
+        const winner = state.turn === 1 ? 2 : 1;
+        finishGame(winner, 'Brak możliwych ruchów (blokada)!');
+        return;
+      }
+
+      if (bounce) {
+        showToast('⚡ Odbicie! Dodatkowy ruch.');
+      } else {
+        state.turn = state.turn === 1 ? 2 : 1;
+        showTurnBanner();
+      }
+
+      updateHUD();
+      draw();
+
+      if (state.mode === 'ai' && state.turn === 2 && !state.gameOver) {
+        setTimeout(aiMove, 450);
+      }
+    }
+
+    function aiMove() {
+      if (state.gameOver || state.mode !== 'ai' || state.turn !== 2) return;
+      const moves = getValidMoves();
+      if (!moves.length) return;
+      moves.sort((a, b) => {
+        const sa = (a.y === -1 ? -100 : a.y) - (isUsedNode(a.x, a.y) ? 0.6 : 0) + Math.random() * 0.4;
+        const sb = (b.y === -1 ? -100 : b.y) - (isUsedNode(b.x, b.y) ? 0.6 : 0) + Math.random() * 0.4;
+        return sa - sb;
+      });
+      makeMove(moves[0].x, moves[0].y);
+    }
+
+    function finishGame(winner, reason) {
+      state.gameOver = true;
+      state.winner = winner;
+      const wName = winner === 1 ? state.p1Name : state.p2Name;
+      saveMatch(state.p1Name, state.p2Name, winner, state.mode);
+      document.getElementById('gameover-title').textContent = `Wygrywa ${wName}!`;
+      document.getElementById('gameover-reason').textContent = reason;
+      updateHUD();
+      draw();
+      openModal('modal-gameover');
+    }
+
+    function undoMove() {
+      if (state.history.length === 0 || state.gameOver) return;
+      const last = state.history.pop();
+      state.edges.delete(edgeKey(last.x1, last.y1, last.x2, last.y2));
+      state.ball = { x: last.x1, y: last.y1 };
+      state.turn = last.player;
+      updateHUD();
+      draw();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.gameOver) return;
+      if (state.mode === 'ai' && state.turn === 2) return;
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const gx = Math.round((px - state.padX) / state.cell);
+      const gy = Math.round((py - state.padY) / state.cell);
+      makeMove(gx, gy);
+    });
+
+    // ====== HISTORY & H2H ======
+    function loadHistory() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]'); }
+      catch { return []; }
+    }
+    function saveMatch(p1, p2, winner, mode) {
+      const list = loadHistory();
+      list.unshift({
+        ts: Date.now(),
+        p1,
+        p2,
+        winner,
+        winnerName: winner === 1 ? p1 : p2,
+        mode
+      });
+      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(list.slice(0, 200)));
+    }
+
+    function renderHistory() {
+      const container = document.getElementById('history-content');
+      const list = loadHistory();
+      document.getElementById('clear-confirm-box').classList.remove('show');
+
+      if (!list.length) {
+        container.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px 0;">Brak zapisanych meczów.</div>';
+        return;
+      }
+
+      if (activeHistoryTab === 'matches') {
+        const filtered = h2hFilter ? list.filter(m => pairKey(m.p1, m.p2) === h2hFilter) : list;
+        let html = '';
+        if (h2hFilter) {
+          html += `<button class="btn btn-block" id="btn-clear-filter" style="margin-bottom:8px;">✕ Pokaż wszystkie mecze</button>`;
+        }
+        filtered.forEach(m => {
+          const d = new Date(m.ts).toLocaleString('pl-PL', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+          html += `
+            <div class="history-item">
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px;">
+                <span>${d} • ${m.mode === 'ai' ? 'AI' : (m.mode === 'online' ? 'Online' : '2P')}</span>
+                <span>🏆 ${m.winnerName}</span>
+              </div>
+              <div style="font-weight:700;font-size:14px;">
+                <span style="color:${m.winner===1?'#60a5fa':'inherit'}">${m.p1}</span>
+                <span style="color:var(--muted);margin:0 6px;">vs</span>
+                <span style="color:${m.winner===2?'#f87171':'inherit'}">${m.p2}</span>
+              </div>
+            </div>`;
+        });
+        container.innerHTML = html;
+        const fbtn = document.getElementById('btn-clear-filter');
+        if (fbtn) fbtn.addEventListener('click', () => { h2hFilter = null; renderHistory(); });
+      } else {
+        const map = {};
+        list.forEach(m => {
+          const k = pairKey(m.p1, m.p2);
+          if (!map[k]) {
+            const [a, b] = [m.p1, m.p2].sort((x, y) => x.localeCompare(y, 'pl'));
+            map[k] = { a, b, aw: 0, bw: 0, total: 0 };
+          }
+          map[k].total++;
+          if (m.winnerName.toLowerCase() === map[k].a.toLowerCase()) map[k].aw++;
+          else map[k].bw++;
+        });
+        container.innerHTML = Object.entries(map).map(([k, s]) => {
+          const ap = Math.round((s.aw / s.total) * 100);
+          return `
+            <div class="h2h-item" data-pair="${k}" style="cursor:pointer;">
+              <div style="display:flex;justify-content:space-between;font-weight:800;">
+                <span style="color:#60a5fa">${s.a}: ${s.aw}</span>
+                <span style="color:#f87171">${s.b}: ${s.bw}</span>
+              </div>
+              <div class="h2h-bar">
+                <div style="width:${ap}%;background:#3b82f6;"></div>
+                <div style="width:${100-ap}%;background:#ef4444;"></div>
+              </div>
+              <div style="font-size:11px;color:var(--muted);margin-top:4px;text-align:center;">Kliknij, aby filtrować (${s.total} meczów)</div>
+            </div>`;
+        }).join('');
+        container.querySelectorAll('.h2h-item').forEach(el => {
+          el.addEventListener('click', () => {
+            h2hFilter = el.getAttribute('data-pair');
+            activeHistoryTab = 'matches';
+            document.getElementById('tab-matches').classList.add('active');
+            document.getElementById('tab-h2h').classList.remove('active');
+            renderHistory();
+          });
+        });
+      }
+    }
+
+    function pairKey(a, b) {
+      return [a.trim().toLowerCase(), b.trim().toLowerCase()].sort().join('||');
+    }
+
+    // ====== FULLSCREEN / ZEN ======
+    function toggleFullscreen() {
+      const root = document.getElementById('app');
+      const isZen = root.classList.toggle('fullscreen-mode');
+      if (isZen) {
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else if (document.documentElement.webkitRequestFullscreen) {
+          document.documentElement.webkitRequestFullscreen();
+        }
+      } else {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+      setTimeout(resizeCanvas, 80);
+    }
+
+    // ====== ONLINE ROOM UI ======
+    function activateRoomView(code) {
+      state.roomCode = code;
+      document.getElementById('active-room-code').textContent = code;
+      document.getElementById('active-room-link').textContent = 'Link z kodem: ' + getRoomShareLink(code);
+      document.getElementById('online-lobby-controls').style.display = 'none';
+      document.getElementById('online-room-active').style.display = 'block';
+    }
+
+    // ====== WIRE EVENTS ======
+    document.getElementById('btn-start-2p').addEventListener('click', () => {
+      state.mode = '2p';
+      state.roomCode = null;
+      state.p1Name = document.getElementById('input-p1').value.trim() || 'Gracz 1';
+      state.p2Name = document.getElementById('input-p2').value.trim() || 'Gracz 2';
+      document.getElementById('menu-screen').classList.add('hidden');
+      resizeCanvas();
+      resetGame();
+    });
+
+    document.getElementById('btn-start-ai').addEventListener('click', () => {
+      state.mode = 'ai';
+      state.roomCode = null;
+      state.p1Name = document.getElementById('input-p1').value.trim() || 'Gracz 1';
+      state.p2Name = 'Komputer (AI)';
+      document.getElementById('menu-screen').classList.add('hidden');
+      resizeCanvas();
+      resetGame();
+    });
+
+    document.getElementById('btn-menu').addEventListener('click', () => {
+      document.getElementById('menu-screen').classList.remove('hidden');
+    });
+    document.getElementById('btn-go-menu').addEventListener('click', () => {
+      closeModal('modal-gameover');
+      document.getElementById('menu-screen').classList.remove('hidden');
+    });
+    document.getElementById('btn-rematch').addEventListener('click', () => {
+      closeModal('modal-gameover');
+      resetGame();
+    });
+    document.getElementById('btn-new-game').addEventListener('click', resetGame);
+    document.getElementById('btn-undo').addEventListener('click', undoMove);
+    document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+    document.getElementById('btn-zen-exit').addEventListener('click', toggleFullscreen);
+
+    document.getElementById('btn-rules').addEventListener('click', () => openModal('modal-rules'));
+    document.getElementById('btn-menu-rules').addEventListener('click', () => openModal('modal-rules'));
+
+    document.getElementById('btn-history').addEventListener('click', () => { renderHistory(); openModal('modal-history'); });
+    document.getElementById('btn-menu-history').addEventListener('click', () => { renderHistory(); openModal('modal-history'); });
+
+    document.getElementById('tab-matches').addEventListener('click', () => {
+      activeHistoryTab = 'matches';
+      document.getElementById('tab-matches').classList.add('active');
+      document.getElementById('tab-h2h').classList.remove('active');
+      renderHistory();
+    });
+    document.getElementById('tab-h2h').addEventListener('click', () => {
+      activeHistoryTab = 'h2h';
+      document.getElementById('tab-h2h').classList.add('active');
+      document.getElementById('tab-matches').classList.remove('active');
+      renderHistory();
+    });
+
+    document.getElementById('btn-clear-history').addEventListener('click', () => {
+      document.getElementById('clear-confirm-box').classList.add('show');
+    });
+    document.getElementById('btn-clear-cancel').addEventListener('click', () => {
+      document.getElementById('clear-confirm-box').classList.remove('show');
+    });
+    document.getElementById('btn-clear-confirm').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_HISTORY_KEY);
+      h2hFilter = null;
+      renderHistory();
+      showToast('Historia wyczyszczona');
+    });
+
+    // Online modal events
+    const urlInput = document.getElementById('online-custom-url');
+    const savedUrl = localStorage.getItem(STORAGE_URL_KEY);
+    urlInput.value = (savedUrl && !isSandboxUrl(savedUrl)) ? savedUrl : DEFAULT_BASE_URL;
+    urlInput.addEventListener('input', () => {
+      const val = urlInput.value.trim();
+      localStorage.setItem(STORAGE_URL_KEY, val);
+      if (state.roomCode) {
+        document.getElementById('active-room-link').textContent = 'Link z kodem: ' + getRoomShareLink(state.roomCode);
+      }
+    });
+
+    document.getElementById('btn-open-online').addEventListener('click', () => openModal('modal-online'));
+
+    document.getElementById('btn-create-room').addEventListener('click', () => {
+      const code = genRoomCode();
+      activateRoomView(code);
+      showToast('Utworzono pokój ' + code);
+    });
+
+    document.getElementById('btn-join-room').addEventListener('click', () => {
+      const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+      if (code.length < 4) { showToast('Wpisz poprawny kod pokoju'); return; }
+      activateRoomView(code);
+      showToast('Dołączono do pokoju ' + code);
+    });
+
+    document.getElementById('btn-start-room-match').addEventListener('click', () => {
+      if (!state.roomCode) return;
+      state.mode = 'online';
+      state.p1Name = document.getElementById('input-p1').value.trim() || 'Gracz 1';
+      state.p2Name = document.getElementById('input-p2').value.trim() || 'Gracz 2';
+      closeModal('modal-online');
+      document.getElementById('menu-screen').classList.add('hidden');
+      resizeCanvas();
+      resetGame();
+      showToast('Pokój ' + state.roomCode + ' uruchomiony!');
+    });
+
+    document.getElementById('btn-leave-room').addEventListener('click', () => {
+      state.roomCode = null;
+      document.getElementById('online-lobby-controls').style.display = 'block';
+      document.getElementById('online-room-active').style.display = 'none';
+      updateHUD();
+    });
+
+    document.getElementById('btn-copy-code').addEventListener('click', () => {
+      if (state.roomCode) copyTextSafe(state.roomCode, 'Skopiowano kod: ' + state.roomCode);
+    });
+
+    document.getElementById('btn-copy-invite').addEventListener('click', () => {
+      if (!state.roomCode) return;
+      const roomLink = getRoomShareLink(state.roomCode);
+      const msg = `Zagraj ze mną w Piłkarzyki na kartce!\n${roomLink}`;
+      copyTextSafe(msg, 'Skopiowano link z kodem!');
+    });
+
+    // Auto-read ?room=KOD from URL on load
+    (function checkUrlRoom() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const room = (params.get('room') || '').trim().toUpperCase();
+        if (room && room.length >= 4) {
+          document.getElementById('input-room-code').value = room;
+          activateRoomView(room);
+          openModal('modal-online');
+          showToast('Wykryto kod pokoju: ' + room);
+        }
+      } catch (e) {}
+    })();
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+  </script>
+</body>
+</html>
