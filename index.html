@@ -229,20 +229,22 @@
     #zen-hud {
       display: none;
       position: fixed;
-      top: 10px;
-      right: 10px;
-      z-index: 40;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 120;
       align-items: center;
       gap: 8px;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.92);
       backdrop-filter: blur(8px);
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 999px;
-      padding: 6px 10px;
+      padding: 6px 8px 6px 12px;
       color: var(--text);
       font-size: 12px;
       font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
+    body.fullscreen-mode #zen-hud,
     .fullscreen-mode #zen-hud {
       display: flex;
     }
@@ -569,7 +571,7 @@
   <div id="zen-hud">
     <span class="dot p1" id="zen-dot"></span>
     <span id="zen-turn-label">Gracz 1</span>
-    <button class="icon-btn" id="btn-zen-exit" style="width:28px;height:28px;font-size:13px;" title="Wyjdź">✕</button>
+    <button class="btn" id="btn-zen-exit" style="padding:6px 12px;border-radius:999px;font-size:12px;background:#334155;" title="Wyjdź z pełnego ekranu">✕ Wyjdź</button>
   </div>
 
   <!-- TOAST -->
@@ -1455,22 +1457,41 @@
     }
 
     // ====== FULLSCREEN / ZEN ======
-    function toggleFullscreen() {
-      const root = document.getElementById('app');
-      const isZen = root.classList.toggle('fullscreen-mode');
-      if (isZen) {
-        if (document.documentElement.requestFullscreen) {
-          document.documentElement.requestFullscreen().catch(() => {});
-        } else if (document.documentElement.webkitRequestFullscreen) {
-          document.documentElement.webkitRequestFullscreen();
-        }
-      } else {
-        if (document.fullscreenElement && document.exitFullscreen) {
-          document.exitFullscreen().catch(() => {});
-        }
+    function enterZen() {
+      document.body.classList.add('fullscreen-mode');
+      document.getElementById('app').classList.add('fullscreen-mode');
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        try { Promise.resolve(req.call(document.documentElement)).catch(() => {}); } catch (e) {}
       }
-      setTimeout(resizeCanvas, 80);
+      setTimeout(resizeCanvas, 100);
     }
+
+    function exitZen() {
+      document.body.classList.remove('fullscreen-mode');
+      document.getElementById('app').classList.remove('fullscreen-mode');
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit && (document.fullscreenElement || document.webkitFullscreenElement)) {
+        try { Promise.resolve(exit.call(document)).catch(() => {}); } catch (e) {}
+      }
+      setTimeout(resizeCanvas, 100);
+    }
+
+    function toggleFullscreen() {
+      const isZen = document.body.classList.contains('fullscreen-mode') || document.getElementById('app').classList.contains('fullscreen-mode');
+      if (isZen) exitZen();
+      else enterZen();
+    }
+
+    function syncFullscreenChange() {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        document.body.classList.remove('fullscreen-mode');
+        document.getElementById('app').classList.remove('fullscreen-mode');
+        setTimeout(resizeCanvas, 100);
+      }
+    }
+    document.addEventListener('fullscreenchange', syncFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenChange);
 
     // ====== ONLINE ROOM UI ======
     function activateRoomView(code) {
@@ -1522,7 +1543,7 @@
     });
     document.getElementById('btn-undo').addEventListener('click', () => undoMove(false));
     document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
-    document.getElementById('btn-zen-exit').addEventListener('click', toggleFullscreen);
+    document.getElementById('btn-zen-exit').addEventListener('click', exitZen);
 
     document.getElementById('btn-rules').addEventListener('click', () => openModal('modal-rules'));
     document.getElementById('btn-menu-rules').addEventListener('click', () => openModal('modal-rules'));
