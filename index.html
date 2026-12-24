@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Piłkarzyki na kartce</title>
+  <!-- PeerJS (WebRTC) - zero konfiguracji, bez kont i kluczy API -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -155,6 +157,7 @@
       font-weight: 800;
       color: var(--muted);
       padding: 0 4px;
+      text-align: center;
     }
 
     /* BOARD CONTAINER */
@@ -250,7 +253,7 @@
       top: 66px;
       left: 50%;
       transform: translateX(-50%) translateY(-16px);
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.94);
       border: 1px solid var(--border);
       color: #fff;
       padding: 8px 16px;
@@ -468,6 +471,31 @@
       margin: 8px 0 12px;
     }
 
+    .status-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+    }
+    .status-pill.connected {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #a7f3d0;
+    }
+    .status-pill.error {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+    }
+
     .invite-preview {
       background: rgba(15, 23, 42, 0.8);
       border: 1px solid var(--border);
@@ -556,7 +584,7 @@
   <div id="menu-screen">
     <div class="menu-card">
       <h1 class="menu-title">⚽ Piłkarzyki na kartce</h1>
-      <p class="menu-sub">Klasyczne boisko 8×10 • lokalnie, z AI lub przez link</p>
+      <p class="menu-sub">Klasyczne boisko 8×10 • lokalnie, z AI lub online P2P</p>
 
       <div class="field-row">
         <div>
@@ -572,7 +600,7 @@
       <div class="menu-grid">
         <button class="btn btn-primary btn-block" id="btn-start-2p">👥 Gra dla 2 graczy (na jednym ekranie)</button>
         <button class="btn btn-block" id="btn-start-ai">🤖 Gra przeciwko komputerowi (AI)</button>
-        <button class="btn btn-accent btn-block" id="btn-open-online">🌐 Graj online (Utwórz / Dołącz)</button>
+        <button class="btn btn-accent btn-block" id="btn-open-online">🌐 Graj online (na żywo przez link)</button>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <button class="btn" id="btn-menu-history">📊 Historia / H2H</button>
           <button class="btn" id="btn-menu-rules">❓ Zasady</button>
@@ -629,20 +657,20 @@
     </div>
   </div>
 
-  <!-- ONLINE MODAL -->
+  <!-- ONLINE MODAL (PeerJS WebRTC) -->
   <div class="app-modal" id="modal-online" role="dialog" aria-modal="true">
     <div class="modal-box">
       <div class="modal-header">
-        <span>🌐 Pokój gry online</span>
+        <span>🌐 Pokój gry online (P2P)</span>
         <button class="icon-btn" data-close="modal-online" style="width:32px;height:32px;">✕</button>
       </div>
       <div class="modal-body">
         <div id="online-status-msg" style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-          Utwórz pokój, aby dostać gotowy link z ukrytym kodem pokoju (<code>?room=KOD</code>). Po otwarciu linku druga osoba od razu zobaczy ten sam pokój.
+          Połączenie działa bezpośrednio między przeglądarkami (PeerJS). Gdy druga osoba otworzy link z kodem, status zmieni się na zielony.
         </div>
 
-        <label class="field-label" for="online-custom-url">Link główny gry (automatycznie ustawiony):</label>
-        <input type="text" id="online-custom-url" value="https://unique-lily-31665f.netlify.app" style="margin-bottom:12px;" />
+        <label class="field-label" for="online-custom-url">Link główny gry (GitHub Pages):</label>
+        <input type="text" id="online-custom-url" value="https://szteter.github.io/Pilkarzyki/" style="margin-bottom:12px;" />
 
         <div id="online-lobby-controls">
           <button class="btn btn-primary btn-block" id="btn-create-room" style="margin-bottom:12px;">➕ Utwórz nowy pokój</button>
@@ -653,11 +681,15 @@
         </div>
 
         <div id="online-room-active" style="display:none;">
+          <div class="status-pill" id="online-conn-status">⏳ Łączenie z pokojem...</div>
+
           <div style="font-size:12px; color:var(--muted); text-align:center;">Aktywny kod pokoju:</div>
           <div class="code-box" id="active-room-code">------</div>
           <div class="invite-preview" id="active-room-link">Link: ...</div>
 
-          <button class="btn btn-primary btn-block" id="btn-start-room-match" style="margin-bottom:10px;">▶️ Uruchom pokój / Zacznij mecz</button>
+          <button class="btn btn-primary btn-block" id="btn-start-room-match" style="margin-bottom:10px;" disabled>
+            ⏳ Czekam na drugiego gracza...
+          </button>
 
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
             <button class="btn" id="btn-copy-code">📋 Kopiuj kod</button>
@@ -694,9 +726,10 @@
     // ====== CONSTANTS & STATE ======
     const COLS = 8;
     const ROWS = 10;
-    const DEFAULT_BASE_URL = 'https://unique-lily-31665f.netlify.app';
+    const DEFAULT_BASE_URL = 'https://szteter.github.io/Pilkarzyki/';
     const STORAGE_HISTORY_KEY = 'paper_soccer_history_v1';
-    const STORAGE_URL_KEY = 'paper_soccer_share_url_v1';
+    const STORAGE_URL_KEY = 'paper_soccer_share_url_v2';
+    const PEER_PREFIX = 'pilkarzyki-szteter-';
 
     const canvas = document.getElementById('board');
     const ctx = canvas.getContext('2d');
@@ -712,10 +745,15 @@
       gameOver: false,
       winner: null,
       roomCode: null,
+      myRole: 1, // 1 = Host (Niebieski), 2 = Gość (Czerwony)
       cell: 40,
       padX: 30,
       padY: 50
     };
+
+    let peer = null;
+    let conn = null;
+    let peerConnected = false;
 
     let activeHistoryTab = 'matches';
     let h2hFilter = null;
@@ -727,7 +765,7 @@
       return `${x1},${y1}-${x2},${y2}`;
     }
 
-    function showToast(msg, ms = 1800) {
+    function showToast(msg, ms = 1900) {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.add('show');
@@ -739,7 +777,11 @@
       const b = document.getElementById('turn-banner');
       const card = document.getElementById('turn-banner-card');
       const name = state.turn === 1 ? state.p1Name : state.p2Name;
-      card.textContent = `Tura: ${name}`;
+      let extra = '';
+      if (state.mode === 'online') {
+        extra = (state.turn === state.myRole) ? ' (Twój ruch!)' : ' (Czekaj...)';
+      }
+      card.textContent = `Tura: ${name}${extra}`;
       card.className = 'turn-banner-card ' + (state.turn === 1 ? 'p1' : 'p2');
       b.classList.add('show');
       clearTimeout(turnTimer);
@@ -760,14 +802,14 @@
     }
 
     function getBaseShareUrl() {
+      if (location.href && !isSandboxUrl(location.href) && location.protocol.startsWith('http')) {
+        return (location.origin + location.pathname).replace(/\/+$/, '');
+      }
       const saved = (document.getElementById('online-custom-url').value || '').trim();
       if (saved && !isSandboxUrl(saved)) {
         return saved.split('?')[0].replace(/\/+$/, '');
       }
-      if (location.href && !isSandboxUrl(location.href) && location.protocol.startsWith('http')) {
-        return (location.origin + location.pathname).replace(/\/+$/, '');
-      }
-      return DEFAULT_BASE_URL;
+      return DEFAULT_BASE_URL.replace(/\/+$/, '');
     }
 
     function getRoomShareLink(code) {
@@ -797,6 +839,162 @@
         showToast('Nie udało się skopiować');
       }
       document.body.removeChild(ta);
+    }
+
+    // ====== PEERJS (WEBRTC) ONLINE LOGIC ======
+    function setConnStatus(text, type = 'waiting') {
+      const el = document.getElementById('online-conn-status');
+      el.textContent = text;
+      el.className = 'status-pill' + (type === 'connected' ? ' connected' : (type === 'error' ? ' error' : ''));
+    }
+
+    function updateStartBtnState() {
+      const btn = document.getElementById('btn-start-room-match');
+      if (peerConnected) {
+        btn.disabled = false;
+        btn.textContent = '▶️ Uruchom pokój / Zacznij mecz';
+      } else {
+        btn.disabled = true;
+        btn.textContent = state.myRole === 1 ? '⏳ Czekam na drugiego gracza...' : '⏳ Łączenie z hostem...';
+      }
+    }
+
+    function destroyPeer() {
+      peerConnected = false;
+      if (conn) {
+        try { conn.close(); } catch (e) {}
+        conn = null;
+      }
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+        peer = null;
+      }
+      updateStartBtnState();
+    }
+
+    function sendPeerData(payload) {
+      if (conn && conn.open) {
+        try { conn.send(payload); } catch (e) {}
+      }
+    }
+
+    function setupConnectionEvents(c) {
+      conn = c;
+      conn.on('open', () => {
+        peerConnected = true;
+        const myName = (state.myRole === 1
+          ? document.getElementById('input-p1').value.trim()
+          : document.getElementById('input-p2').value.trim()) || `Gracz ${state.myRole}`;
+
+        setConnStatus('🟢 Połączono! Drugi gracz jest w pokoju.', 'connected');
+        updateStartBtnState();
+        showToast('🟢 Drugi gracz połączył się!');
+        sendPeerData({ type: 'hello', role: state.myRole, name: myName });
+      });
+
+      conn.on('data', (data) => {
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'hello') {
+          if (data.role === 1) {
+            state.p1Name = data.name || 'Gracz 1';
+            document.getElementById('input-p1').value = state.p1Name;
+          } else {
+            state.p2Name = data.name || 'Gracz 2';
+            document.getElementById('input-p2').value = state.p2Name;
+          }
+          setConnStatus(`🟢 W pokoju: ${data.name} (gotowy do gry!)`, 'connected');
+          updateHUD();
+        } else if (data.type === 'start') {
+          state.mode = 'online';
+          state.p1Name = data.p1Name || state.p1Name;
+          state.p2Name = data.p2Name || state.p2Name;
+          closeModal('modal-online');
+          closeModal('modal-gameover');
+          document.getElementById('menu-screen').classList.add('hidden');
+          resizeCanvas();
+          resetGame();
+          showToast('Mecz rozpoczęty!');
+        } else if (data.type === 'move') {
+          makeMove(data.x, data.y, true);
+        } else if (data.type === 'undo') {
+          undoMove(true);
+        } else if (data.type === 'rematch') {
+          closeModal('modal-gameover');
+          resetGame();
+          showToast('Rewanż rozpoczęty!');
+        }
+      });
+
+      conn.on('close', () => {
+        peerConnected = false;
+        setConnStatus('⚠️ Drugi gracz opuścił pokój.', 'error');
+        updateStartBtnState();
+        showToast('Drugi gracz się rozłączył');
+      });
+
+      conn.on('error', () => {
+        setConnStatus('⚠️ Błąd połączenia P2P. Spróbuj ponownie.', 'error');
+      });
+    }
+
+    function createOnlineRoom(code) {
+      destroyPeer();
+      state.roomCode = code;
+      state.myRole = 1;
+      activateRoomView(code);
+      setConnStatus('⏳ Oczekiwanie na drugiego gracza...', 'waiting');
+      updateStartBtnState();
+
+      if (typeof Peer === 'undefined') {
+        setConnStatus('❌ Nie załadowano biblioteki PeerJS (brak internetu).', 'error');
+        return;
+      }
+
+      peer = new Peer(PEER_PREFIX + code);
+      peer.on('open', () => {
+        setConnStatus('⏳ Pokój otwarty. Czekam aż druga osoba wejdzie...', 'waiting');
+      });
+      peer.on('connection', (incoming) => {
+        if (conn && conn.open) {
+          incoming.close();
+          return;
+        }
+        setupConnectionEvents(incoming);
+      });
+      peer.on('error', (err) => {
+        if (err && err.type === 'unavailable-id') {
+          setConnStatus('⚠️ Ten kod jest już zajęty. Utwórz nowy pokój.', 'error');
+        } else {
+          setConnStatus('⚠️ Błąd sieci: ' + (err.type || 'nieznany'), 'error');
+        }
+      });
+    }
+
+    function joinOnlineRoom(code) {
+      destroyPeer();
+      state.roomCode = code;
+      state.myRole = 2;
+      activateRoomView(code);
+      setConnStatus('⏳ Łączenie z pokojem ' + code + '...', 'waiting');
+      updateStartBtnState();
+
+      if (typeof Peer === 'undefined') {
+        setConnStatus('❌ Nie załadowano biblioteki PeerJS (brak internetu).', 'error');
+        return;
+      }
+
+      peer = new Peer();
+      peer.on('open', () => {
+        const outgoing = peer.connect(PEER_PREFIX + code, { reliable: true });
+        setupConnectionEvents(outgoing);
+      });
+      peer.on('error', (err) => {
+        if (err && err.type === 'peer-unavailable') {
+          setConnStatus('⚠️ Nie znaleziono pokoju ' + code + '. Sprawdź czy host ma otwartą grę.', 'error');
+        } else {
+          setConnStatus('⚠️ Błąd łączenia: ' + (err.type || 'nieznany'), 'error');
+        }
+      });
     }
 
     // ====== MODALS ======
@@ -965,7 +1163,11 @@
         ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
       });
 
-      if (!state.gameOver && !(state.mode === 'ai' && state.turn === 2)) {
+      const canIPlay = !state.gameOver
+        && !(state.mode === 'ai' && state.turn === 2)
+        && !(state.mode === 'online' && state.turn !== state.myRole);
+
+      if (canIPlay) {
         const moves = getValidMoves();
         moves.forEach(mv => {
           const p = toPx(mv.x, mv.y);
@@ -991,7 +1193,7 @@
       const zd = document.getElementById('zen-dot');
       zd.className = 'dot ' + (state.turn === 1 ? 'p1' : 'p2');
       document.getElementById('zen-turn-label').textContent = state.turn === 1 ? state.p1Name : state.p2Name;
-      document.getElementById('btn-undo').disabled = state.history.length === 0 || state.gameOver;
+      document.getElementById('btn-undo').disabled = state.history.length === 0 || state.gameOver || (state.mode === 'online' && !peerConnected);
     }
 
     function resetGame() {
@@ -1006,8 +1208,12 @@
       showTurnBanner();
     }
 
-    function makeMove(nx, ny) {
+    function makeMove(nx, ny, fromRemote = false) {
       if (state.gameOver) return;
+      if (state.mode === 'online' && !fromRemote && state.turn !== state.myRole) {
+        showToast('Poczekaj na ruch przeciwnika!');
+        return;
+      }
       const bx = state.ball.x, by = state.ball.y;
       if (!canMove(bx, by, nx, ny)) return;
 
@@ -1016,6 +1222,10 @@
       state.edges.add(k);
       state.history.push({ x1: bx, y1: by, x2: nx, y2: ny, player: state.turn, bounce });
       state.ball = { x: nx, y: ny };
+
+      if (state.mode === 'online' && !fromRemote) {
+        sendPeerData({ type: 'move', x: nx, y: ny });
+      }
 
       if (ny === -1) {
         finishGame(2, `Gol! ${state.p2Name} trafił do górnej bramki.`);
@@ -1071,12 +1281,15 @@
       openModal('modal-gameover');
     }
 
-    function undoMove() {
+    function undoMove(fromRemote = false) {
       if (state.history.length === 0 || state.gameOver) return;
       const last = state.history.pop();
       state.edges.delete(edgeKey(last.x1, last.y1, last.x2, last.y2));
       state.ball = { x: last.x1, y: last.y1 };
       state.turn = last.player;
+      if (state.mode === 'online' && !fromRemote) {
+        sendPeerData({ type: 'undo' });
+      }
       updateHUD();
       draw();
     }
@@ -1216,6 +1429,7 @@
 
     // ====== WIRE EVENTS ======
     document.getElementById('btn-start-2p').addEventListener('click', () => {
+      destroyPeer();
       state.mode = '2p';
       state.roomCode = null;
       state.p1Name = document.getElementById('input-p1').value.trim() || 'Gracz 1';
@@ -1226,6 +1440,7 @@
     });
 
     document.getElementById('btn-start-ai').addEventListener('click', () => {
+      destroyPeer();
       state.mode = 'ai';
       state.roomCode = null;
       state.p1Name = document.getElementById('input-p1').value.trim() || 'Gracz 1';
@@ -1245,9 +1460,13 @@
     document.getElementById('btn-rematch').addEventListener('click', () => {
       closeModal('modal-gameover');
       resetGame();
+      if (state.mode === 'online') sendPeerData({ type: 'rematch' });
     });
-    document.getElementById('btn-new-game').addEventListener('click', resetGame);
-    document.getElementById('btn-undo').addEventListener('click', undoMove);
+    document.getElementById('btn-new-game').addEventListener('click', () => {
+      resetGame();
+      if (state.mode === 'online') sendPeerData({ type: 'rematch' });
+    });
+    document.getElementById('btn-undo').addEventListener('click', () => undoMove(false));
     document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
     document.getElementById('btn-zen-exit').addEventListener('click', toggleFullscreen);
 
@@ -1299,22 +1518,21 @@
 
     document.getElementById('btn-create-room').addEventListener('click', () => {
       const code = genRoomCode();
-      activateRoomView(code);
-      showToast('Utworzono pokój ' + code);
+      createOnlineRoom(code);
     });
 
     document.getElementById('btn-join-room').addEventListener('click', () => {
       const code = document.getElementById('input-room-code').value.trim().toUpperCase();
       if (code.length < 4) { showToast('Wpisz poprawny kod pokoju'); return; }
-      activateRoomView(code);
-      showToast('Dołączono do pokoju ' + code);
+      joinOnlineRoom(code);
     });
 
     document.getElementById('btn-start-room-match').addEventListener('click', () => {
-      if (!state.roomCode) return;
+      if (!state.roomCode || !peerConnected) return;
       state.mode = 'online';
       state.p1Name = document.getElementById('input-p1').value.trim() || 'Gracz 1';
       state.p2Name = document.getElementById('input-p2').value.trim() || 'Gracz 2';
+      sendPeerData({ type: 'start', p1Name: state.p1Name, p2Name: state.p2Name });
       closeModal('modal-online');
       document.getElementById('menu-screen').classList.add('hidden');
       resizeCanvas();
@@ -1323,6 +1541,7 @@
     });
 
     document.getElementById('btn-leave-room').addEventListener('click', () => {
+      destroyPeer();
       state.roomCode = null;
       document.getElementById('online-lobby-controls').style.display = 'block';
       document.getElementById('online-room-active').style.display = 'none';
@@ -1340,16 +1559,15 @@
       copyTextSafe(msg, 'Skopiowano link z kodem!');
     });
 
-    // Auto-read ?room=KOD from URL on load
+    // Auto-read ?room=KOD from URL on load and auto-connect
     (function checkUrlRoom() {
       try {
         const params = new URLSearchParams(window.location.search);
         const room = (params.get('room') || '').trim().toUpperCase();
         if (room && room.length >= 4) {
           document.getElementById('input-room-code').value = room;
-          activateRoomView(room);
           openModal('modal-online');
-          showToast('Wykryto kod pokoju: ' + room);
+          joinOnlineRoom(room);
         }
       } catch (e) {}
     })();
